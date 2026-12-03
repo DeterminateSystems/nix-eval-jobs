@@ -1,9 +1,10 @@
 #pragma once
 ///@file
 
+#include <exception>
 #include <nix/util/error.hh>
 #include <nix/util/logging.hh>
-#include <nlohmann/json_fwd.hpp>
+#include <nix/util/types.hh>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -29,17 +30,28 @@ class EvalLogCapture : public nix::Logger {
     auto take() -> Logs;
 
     void stop() override { inner->stop(); }
+    void flush() override { inner->flush(); }
     void pause() override { inner->pause(); }
     void resume() override { inner->resume(); }
     auto isVerbose() -> bool override { return inner->isVerbose(); }
     void log(nix::Verbosity lvl, std::string_view msg) noexcept override;
     void logEI(const nix::ErrorInfo &info) noexcept override;
+    void printException(const std::exception_ptr &ex,
+                        std::string_view programName) noexcept override {
+        inner->printException(ex, programName);
+    }
     void warn(const std::string &msg) noexcept override;
     void startActivity(nix::ActivityId act, nix::Verbosity lvl,
                        nix::ActivityType type, const std::string &text,
                        const Fields &fields,
                        nix::ActivityId parent) noexcept override {
         inner->startActivity(act, lvl, type, text, fields, parent);
+    }
+    void startActivity(nix::ActivityId act, nix::Verbosity lvl,
+                       std::string_view name, Metadata metadata,
+                       std::string_view text,
+                       nix::ActivityId parent) noexcept override {
+        inner->startActivity(act, lvl, name, metadata, text, parent);
     }
     void stopActivity(nix::ActivityId act) noexcept override {
         inner->stopActivity(act);
@@ -48,9 +60,11 @@ class EvalLogCapture : public nix::Logger {
                 const Fields &fields) noexcept override {
         inner->result(act, type, fields);
     }
-    void result(nix::ActivityId act, nix::ResultType type,
-                const nlohmann::json &json) noexcept override {
-        inner->result(act, type, json);
+    void result(nix::ActivityId act, Metadata fields) noexcept override {
+        inner->result(act, fields);
+    }
+    auto getTraceContext(nix::ActivityId act) -> nix::Headers override {
+        return inner->getTraceContext(act);
     }
     void writeToStdout(std::string_view data) override {
         inner->writeToStdout(data);
