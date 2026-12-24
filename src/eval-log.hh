@@ -6,6 +6,7 @@
 #include <nix/util/logging.hh>
 #include <nix/util/types.hh>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,7 +44,7 @@ class EvalLogCapture : public nix::Logger {
     void warn(const std::string &msg) noexcept override;
     void startActivity(nix::ActivityId act, nix::Verbosity lvl,
                        nix::ActivityType type, const std::string &text,
-                       const Fields &fields,
+                       std::span<const Field> fields,
                        nix::ActivityId parent) noexcept override {
         inner->startActivity(act, lvl, type, text, fields, parent);
     }
@@ -57,7 +58,7 @@ class EvalLogCapture : public nix::Logger {
         inner->stopActivity(act);
     }
     void result(nix::ActivityId act, nix::ResultType type,
-                const Fields &fields) noexcept override {
+                std::span<const Field> fields) noexcept override {
         inner->result(act, type, fields);
     }
     void result(nix::ActivityId act, Metadata fields) noexcept override {
