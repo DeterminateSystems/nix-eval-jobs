@@ -3,6 +3,7 @@
 #include <map>
 #include <mutex>
 #include <nix/store/derivations.hh>
+#include <nix/store/derivation/full-inputs.hh>
 #include <nix/store/path-info.hh>
 #include <nix/store/path.hh>
 #include <nix/store/store-api.hh>
@@ -210,7 +211,7 @@ auto CacheStatusResolver::missingOutputs(const nix::Derivation &derivation,
     -> MissingOutputs {
     MissingOutputs result;
     for (const auto &[outputName, outputPathOpt] :
-         derivation.outputsAndOptPaths(*evalStore)) {
+         outputsAndOptPaths(derivation, *evalStore)) {
         if (!wantedOutputs.empty() && !wantedOutputs.contains(outputName)) {
             continue;
         }
@@ -249,7 +250,9 @@ void CacheStatusResolver::visitDrv(Traversal *traversal,
     /* Validity probes are cheap daemon lookups: recurse anyway so a single
      * queryValidPaths round covers the whole closure. */
     if (!outputs.complete) {
-        for (const auto &[inputDrvPath, inputNode] : derivation.inputDrvs.map) {
+        const auto inputs =
+            nix::derivation::FullInputs::fromSet(derivation.inputs);
+        for (const auto &[inputDrvPath, inputNode] : inputs.drvs.map) {
             visitDrv(traversal, inputDrvPath, inputNode.value);
         }
         return;
@@ -270,7 +273,8 @@ void CacheStatusResolver::visitDrv(Traversal *traversal,
         return;
     }
 
-    for (const auto &[inputDrvPath, inputNode] : derivation.inputDrvs.map) {
+    const auto inputs = nix::derivation::FullInputs::fromSet(derivation.inputs);
+    for (const auto &[inputDrvPath, inputNode] : inputs.drvs.map) {
         visitDrv(traversal, inputDrvPath, inputNode.value);
     }
     /* Post-order: dependencies before their dependants. */

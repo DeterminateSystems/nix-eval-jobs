@@ -3,6 +3,7 @@
 #include <functional>
 #include <map>
 #include <nix/store/derivations.hh>
+#include <nix/store/derivation/full-inputs.hh>
 #include <nix/store/local-fs-store.hh>
 #include <nix/store/path.hh>
 #include <nix/util/error.hh>
@@ -111,14 +112,15 @@ void addConstituents(nlohmann::json &job, nix::Derivation &drv,
                      const std::set<std::string> &dependencies,
                      const std::map<std::string, nlohmann::json> &jobs,
                      const nix::ref<nix::Store> &store) {
+    auto inputs = nix::derivation::FullInputs::fromSet(drv.inputs);
     for (const auto &childJobName : dependencies) {
         auto childDrvPath = store->parseStorePath(
             std::string(jobs.find(childJobName)->second["drvPath"]));
         auto childDrv = store->readDerivation(childDrvPath);
         job["constituents"].push_back(store->printStorePath(childDrvPath));
-        drv.inputDrvs.map[childDrvPath].value = {
-            childDrv.outputs.begin()->first};
+        inputs.drvs.map[childDrvPath].value = {childDrv.outputs.begin()->first};
     }
+    drv.inputs = inputs.toSet();
 }
 
 void rewriteAndRegisterDrv(nlohmann::json &job, nix::Derivation &drv,
@@ -134,7 +136,7 @@ void rewriteAndRegisterDrv(nlohmann::json &job, nix::Derivation &drv,
             drv.env[name] = "";
         }
     }
-    drv.fillInOutputPaths(*store);
+    fillInOutputPaths(drv, *store);
 
     auto newDrvPath = store->writeDerivation(drv);
     if (newDrvPath == drvPath) {
